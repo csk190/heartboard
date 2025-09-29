@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>마음 여행 브루마블</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            gap: 8px;
+            width: 90vw;
+            height: 60vw;
+            max-width: 800px;
+            max-height: 500px;
+            position: relative;
+        }
+        .space {
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1rem;
+            position: relative;
+            text-align: center;
+            padding: 2px;
+        }
+        .my-story-space {
+            background-color: #e9d5ff;
+            border-color: #c084fc;
+            color: #581c87;
+        }
+        .player-token {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            position: absolute;
+            transition: all 0.5s ease-in-out;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 0.9rem;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: 2px solid white;
+        }
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            transform: scale(0.95);
+            opacity: 0;
+            animation: fadeIn 0.3s forwards;
+        }
+
+        @keyframes fadeIn {
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        
+        .start-screen {
+            display: flex;
+        }
+
+        .game-screen {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 flex flex-col items-center justify-center min-h-screen p-4">
+
+    <!-- 게임 시작 화면 -->
+    <div id="startScreen" class="modal-backdrop start-screen">
+        <div class="modal-content">
+            <h1 class="text-3xl font-bold text-gray-800 mb-4">마음 여행 브루마블</h1>
+            <p class="text-gray-600 mb-6">함께 플레이할 인원 수를 선택해주세요.</p>
+            <div class="flex justify-center gap-4">
+                <button onclick="startGame(2)" class="px-6 py-3 bg-blue-500 text-white rounded-lg font-bold text-lg shadow-md hover:bg-blue-600 transition">2명</button>
+                <button onclick="startGame(3)" class="px-6 py-3 bg-green-500 text-white rounded-lg font-bold text-lg shadow-md hover:bg-green-600 transition">3명</button>
+                <button onclick="startGame(4)" class="px-6 py-3 bg-yellow-500 text-white rounded-lg font-bold text-lg shadow-md hover:bg-yellow-600 transition">4명</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 게임 진행 화면 -->
+    <div id="gameScreen" class="w-full max-w-4xl game-screen flex-col items-center">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">마음 여행 브루마블</h1>
+        <p class="text-gray-600 mb-6">주사위를 굴려 말을 이동하고, 교사의 다양한 마음에 대해 이야기 나눠요.</p>
+
+        <div class="board mb-6" id="board">
+            <!-- 플레이어 말들이 여기에 동적으로 추가됩니다 -->
+        </div>
+
+        <div class="flex items-center justify-center gap-6 w-full">
+            <div class="text-center">
+                <p class="text-lg font-semibold">현재 차례</p>
+                <div id="currentPlayerIndicator" class="w-16 h-16 rounded-full mx-auto mt-2 shadow-inner transition-colors duration-300"></div>
+            </div>
+            
+            <div class="text-center">
+                <button id="rollDiceBtn" class="bg-indigo-600 text-white font-bold text-xl px-10 py-5 rounded-xl shadow-lg hover:bg-indigo-700 transition transform hover:scale-105 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                    주사위 굴리기
+                </button>
+            </div>
+
+            <div class="text-center">
+                <p class="text-lg font-semibold">주사위</p>
+                <div id="diceResult" class="w-16 h-16 bg-white rounded-lg flex items-center justify-center text-4xl font-bold text-indigo-600 mt-2 shadow-md">
+                    ?
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 상황 카드 모달 -->
+    <div id="situationModal" class="modal-backdrop hidden">
+        <div class="modal-content">
+            <h2 id="modalTitle" class="text-2xl font-bold text-indigo-600 mb-4">상황 카드</h2>
+            <p id="situationText" class="text-lg text-gray-700 mb-6 min-h-[60px]"></p>
+            <p id="modalPrompt" class="text-xl font-bold text-gray-800 mb-6">"이럴 때 어떤 마음이 들까요?"</p>
+            <button id="closeModalBtn" class="w-full bg-indigo-500 text-white font-bold py-3 rounded-lg hover:bg-indigo-600 transition">이야기를 나눈 후 다음 차례로</button>
+        </div>
+    </div>
+
+
+    <script>
+        // DOM 요소
+        const boardElement = document.getElementById('board');
+        const rollDiceBtn = document.getElementById('rollDiceBtn');
+        const diceResultElement = document.getElementById('diceResult');
+        const currentPlayerIndicator = document.getElementById('currentPlayerIndicator');
+        const situationModal = document.getElementById('situationModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const situationText = document.getElementById('situationText');
+        const modalPrompt = document.getElementById('modalPrompt');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const startScreen = document.getElementById('startScreen');
+        const gameScreen = document.getElementById('gameScreen');
+
+        // 게임 설정 및 상태
+        const boardSpaces = 22;
+        const myStorySpaces = [4, 9, 14, 20]; // 나의 이야기 칸 인덱스
+        const playerColors = ['bg-red-500', 'bg-blue-500', 'bg-green-500', 'bg-yellow-500'];
+        const situationCards = [
+            "열정적으로 준비한 수업에 학생들이 초롱초롱한 눈으로 집중해주었다.",
+            "학부모 상담 중, '선생님 덕분에 아이가 학교를 좋아하게 됐어요.' 라는 말을 들었다.",
+            "까다로운 문제로 힘들어하던 학생이 나의 조언으로 문제를 해결하고 환하게 웃었다.",
+            "교실에서 예상치 못한 갈등 상황이 발생하여 긴급하게 중재해야 했다.",
+            "중요한 공문 마감일을 바로 전날 저녁에야 알게 되었다.",
+            "동료 교사가 말없이 음료수와 간식을 책상 위에 놓고 갔다.",
+            "수업 시간에 한 학생이 계속해서 무기력한 모습을 보여 마음이 쓰였다.",
+            "퇴근 직전, 내일 아침까지 제출해야 하는 긴급 업무가 생겼다.",
+            "학생이 '선생님, 오늘 수업 정말 재미있었어요!' 라고 이야기했다.",
+            "오랫동안 준비한 공개수업을 성공적으로 마쳤다.",
+            "내가 맡은 학급 학생들이 다른 선생님께 큰 칭찬을 받았다.",
+            "공들여 계획했던 학교 행사가 갑자기 취소되었다.",
+            "방학을 하루 앞두고, 아이들이 서툴게 쓴 감사 편지를 건네주었다.",
+            "회의 시간이 예상보다 훨씬 길어져 지쳤다.",
+            "새로운 교육 정책이 발표되어 다시 공부하고 업무에 적응해야 한다."
+        ];
+
+        let players = [];
+        let currentPlayerIndex = 0;
+        let gameActive = false;
+        let boardPath = [];
+
+        // 게임 보드 경로 설정
+        function createBoardPath() {
+            const path = [];
+            // Top row (left to right)
+            for (let i = 0; i < 8; i++) path.push({ row: 1, col: i + 1 });
+            // Right column (top to bottom)
+            for (let i = 1; i < 4; i++) path.push({ row: i + 1, col: 8 });
+            // Bottom row (right to left)
+            for (let i = 7; i > 0; i--) path.push({ row: 5, col: i });
+             // Left column (bottom to top)
+            for (let i = 4; i > 1; i--) path.push({ row: i, col: 1 });
+            boardPath = path;
+        }
+
+        // 보드 생성
+        function createBoard() {
+            for (let row = 1; row <= 5; row++) {
+                for (let col = 1; col <= 8; col++) {
+                    const isPath = boardPath.some(p => p.row === row && p.col === col);
+                    
+                    if (isPath) {
+                        const currentPathIndex = boardPath.findIndex(p => p.row === row && p.col === col);
+                        const space = document.createElement('div');
+                        space.className = 'space';
+                        space.style.gridRow = row;
+                        space.style.gridColumn = col;
+                        space.dataset.spaceIndex = currentPathIndex;
+
+                        if (currentPathIndex === 0) {
+                            space.style.backgroundColor = '#a7f3d0';
+                            space.textContent = '시작';
+                        } else if (currentPathIndex === boardSpaces - 1) {
+                            space.style.backgroundColor = '#fecaca';
+                            space.textContent = '도착';
+                        } else if (myStorySpaces.includes(currentPathIndex)) {
+                            space.classList.add('my-story-space');
+                            space.textContent = '나의 이야기';
+                        } else {
+                            space.style.backgroundColor = 'white';
+                        }
+                        
+                        boardElement.appendChild(space);
+                    }
+                }
+            }
+        }
+
+        // 게임 시작
+        function startGame(playerCount) {
+            players = [];
+            for (let i = 0; i < playerCount; i++) {
+                players.push({ id: i + 1, position: 0, color: playerColors[i] });
+                const token = document.createElement('div');
+                token.id = `player-${i+1}`;
+                token.className = `player-token ${playerColors[i]}`;
+                token.textContent = i + 1;
+                boardElement.appendChild(token);
+            }
+            currentPlayerIndex = 0;
+            gameActive = true;
+            
+            updatePlayerTokens();
+            updateCurrentPlayerIndicator();
+
+            startScreen.style.display = 'none';
+            gameScreen.style.display = 'flex';
+        }
+
+        // 플레이어 말 위치 업데이트
+        function updatePlayerTokens() {
+            players.forEach(player => {
+                const token = document.getElementById(`player-${player.id}`);
+                const targetSpace = document.querySelector(`[data-space-index='${player.position}']`);
+                if (targetSpace) {
+                    const offset = (player.id - 1) * 8 - 12; // 플레이어 겹치지 않게 오프셋
+                    token.style.left = `${targetSpace.offsetLeft + targetSpace.offsetWidth / 2 - 15 + offset}px`;
+                    token.style.top = `${targetSpace.offsetTop + targetSpace.offsetHeight / 2 - 15}px`;
+                }
+            });
+        }
+        
+        // 현재 플레이어 표시 업데이트
+        function updateCurrentPlayerIndicator() {
+            currentPlayerIndicator.className = `w-16 h-16 rounded-full mx-auto mt-2 shadow-inner transition-colors duration-300 ${players[currentPlayerIndex].color}`;
+        }
+        
+        // 주사위 굴리기
+        rollDiceBtn.addEventListener('click', () => {
+            if (!gameActive) return;
+
+            const diceValue = Math.floor(Math.random() * 6) + 1;
+            diceResultElement.textContent = diceValue;
+            rollDiceBtn.disabled = true;
+
+            movePlayer(diceValue);
+        });
+        
+        // 플레이어 이동
+        function movePlayer(steps) {
+            let player = players[currentPlayerIndex];
+            const startPosition = player.position;
+            
+            let moveInterval = setInterval(() => {
+                player.position = (player.position + 1) % boardSpaces;
+                updatePlayerTokens();
+                if (player.position === (startPosition + steps) % boardSpaces) {
+                    clearInterval(moveInterval);
+                    setTimeout(() => {
+                        if (player.position >= boardSpaces - 1) {
+                            player.position = boardSpaces - 1;
+                            updatePlayerTokens();
+                            showEndGameMessage();
+                        } else if (myStorySpaces.includes(player.position)) {
+                            showMyStoryModal();
+                        } else {
+                            showSituationCard();
+                        }
+                    }, 500);
+                }
+            }, 300);
+        }
+
+        // 모달 표시 (공통 함수)
+        function showModal(title, text, prompt) {
+            modalTitle.textContent = title;
+            situationText.textContent = text;
+            modalPrompt.textContent = prompt;
+            situationModal.classList.remove('hidden');
+        }
+
+        // 상황 카드 표시
+        function showSituationCard() {
+            const randomIndex = Math.floor(Math.random() * situationCards.length);
+            showModal('상황 카드', situationCards[randomIndex], '"이럴 때 어떤 마음이 들까요?"');
+        }
+
+        // 나의 이야기 모달 표시
+        function showMyStoryModal() {
+            const storyText = '최근 학교 생활에서 겪었던 긍정적이거나, 혹은 힘들었던 경험을 자유롭게 이야기해주세요.';
+            showModal('나의 이야기', storyText, '동료 교사들과 마음을 나눠보세요.');
+        }
+
+        // 다음 턴으로
+        function nextTurn() {
+            currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+            updateCurrentPlayerIndicator();
+            rollDiceBtn.disabled = false;
+        }
+
+        // 모달 닫기
+        closeModalBtn.addEventListener('click', () => {
+            situationModal.classList.add('hidden');
+            if (gameActive) {
+                nextTurn();
+            }
+        });
+
+        // 게임 종료 메시지
+        function showEndGameMessage() {
+             gameActive = false;
+             const endText = `플레이어 ${players[currentPlayerIndex].id} 도착! 모두 함께 마음 여행을 완주했어요. 서로의 마음을 나누는 멋진 선생님들이시네요!`;
+             showModal('게임 종료!', endText, '수고하셨습니다!');
+             closeModalBtn.textContent = "게임 다시 시작하기";
+             closeModalBtn.onclick = () => window.location.reload();
+        }
+
+        // 초기화
+        createBoardPath();
+        createBoard();
+        window.addEventListener('resize', updatePlayerTokens);
+
+    </script>
+
+</body>
+</html>
