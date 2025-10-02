@@ -293,21 +293,28 @@
         function movePlayer(steps) {
             let player = players[currentPlayerIndex];
             const startPosition = player.position;
-            
+            const targetPosition = startPosition + steps;
+
+            let stepsTaken = 0;
             let moveInterval = setInterval(() => {
-                player.position = (player.position + 1) % boardSpaces;
+                stepsTaken++;
+                player.position = (startPosition + stepsTaken) % boardSpaces;
                 updatePlayerTokens();
-                if (player.position === (startPosition + steps) % boardSpaces) {
+
+                if (stepsTaken === steps) {
                     clearInterval(moveInterval);
                     setTimeout(() => {
-                        if (player.position >= boardSpaces - 1) {
+                        if (targetPosition >= boardSpaces - 1) {
                             player.position = boardSpaces - 1;
                             updatePlayerTokens();
                             showEndGameMessage();
-                        } else if (myStorySpaces.includes(player.position)) {
-                            showMyStoryModal();
                         } else {
-                            showSituationCard();
+                            // The position is already correct from the loop
+                            if (myStorySpaces.includes(player.position)) {
+                                showMyStoryModal();
+                            } else {
+                                showSituationCard();
+                            }
                         }
                     }, 500);
                 }
